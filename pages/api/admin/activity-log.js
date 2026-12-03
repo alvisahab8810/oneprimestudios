@@ -21,7 +21,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ message: "Admins only" });
   }
 
-  const { dateFrom, dateTo, action, adminId, orderId, page = 1, limit = 50 } = req.query;
+  const { dateFrom, dateTo, action, adminId, entity, orderId, page = 1, limit = 50 } = req.query;
 
   const filter = {};
 
@@ -36,7 +36,8 @@ export default async function handler(req, res) {
   }
 
   if (action) filter.action = action;
-  if (adminId) filter.adminId = adminId;
+  if (adminId && /^[a-f0-9]{24}$/i.test(String(adminId))) filter.adminId = adminId;
+  if (entity) filter.entity = String(entity);
 
   if (orderId) {
     const escaped = orderId.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

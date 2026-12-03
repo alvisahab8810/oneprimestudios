@@ -5,6 +5,7 @@ import dbConnect from "@/lib/dbConnect";
 import Product from "@/models/Product";
 import Category from "@/models/Category";
 import { logActivity } from "@/lib/logActivity";
+import { diffProduct, summarizeChanges } from "@/lib/productChanges";
 import { parseLowStockThreshold } from "@/lib/stockRules";
 import { parseDeliveryZones, parsePincodeList } from "@/lib/deliveryZones";
 
@@ -180,10 +181,24 @@ handler.put(async (req, res) => {
     });
 
     res.status(200).json(updatedProduct);
-    logActivity(req, "product_updated",
-      `Product "${updatedProduct.name}" updated`,
-      { entity: "product", entityId: id, meta: { productName: updatedProduct.name, slug: updatedProduct.slug } }
-    );
+
+    // Record which fields changed (old value -> new value) for the activity log
+    try {
+      const before = product.toObject();
+      const after = updatedProduct.toObject();
+      let oldCategory = "";
+      if (String(before.category || "") !== String(after.category || "")) {
+        const oldCat = before.category ? await Category.findById(before.category, { name: 1 }).lean() : null;
+        oldCategory = oldCat?.name || "";
+      }
+      const changes = diffProduct(before, after, { oldCategory, newCategory: category.name });
+      await logActivity(req, "product_updated",
+        `Product "${updatedProduct.name}" updated: ${summarizeChanges(changes)}`,
+        { entity: "product", entityId: id, meta: { productName: updatedProduct.name, slug: updatedProduct.slug, changes } }
+      );
+    } catch (logErr) {
+      console.error("Product update log error:", logErr.message);
+    }
   } catch (err) {
     console.error("Update product error:", err);
     res.status(500).json({ message: err.message });

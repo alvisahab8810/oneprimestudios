@@ -2,6 +2,7 @@
 import dbConnect from "@/lib/dbConnect";
 import Product from "@/models/Product";
 import nextConnect from "next-connect";
+import { logActivity } from "@/lib/logActivity";
 
 const handler = nextConnect();
 
@@ -27,8 +28,15 @@ handler.delete(async (req, res) => {
   const { id } = req.query;
 
   try {
-    await Product.findByIdAndDelete(id);
-    return res.status(200).json({ message: "Product deleted" });
+    const deleted = await Product.findByIdAndDelete(id);
+    res.status(200).json({ message: "Product deleted" });
+    if (deleted) {
+      logActivity(req, "product_deleted",
+        `Product "${deleted.name}" deleted`,
+        { entity: "product", entityId: id, meta: { productName: deleted.name, slug: deleted.slug } }
+      );
+    }
+    return;
   } catch (err) {
     return res.status(500).json({ message: err.message });
   }

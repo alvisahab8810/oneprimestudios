@@ -10,6 +10,7 @@ import Category from "@/models/Category";
 import { resolveAudience, visibleFor } from "@/lib/audience";
 import { parseLowStockThreshold } from "@/lib/stockRules";
 import { parseDeliveryZones, parsePincodeList } from "@/lib/deliveryZones";
+import { logActivity } from "@/lib/logActivity";
 
 const uploadDir = path.join(process.cwd(), "public/uploads/products");
 
@@ -220,6 +221,21 @@ parsedAttributes.forEach(attr => {
       });
 
       res.status(201).json(product);
+      logActivity(req, "product_added",
+        `Product "${product.name}" added`,
+        {
+          entity: "product",
+          entityId: String(product._id),
+          meta: {
+            productName: product.name,
+            slug: product.slug,
+            category: category.name,
+            basePrice: product.basePrice,
+            stock: product.stock,
+            status: product.status,
+          },
+        }
+      );
     } catch (err) {
       console.error("Product create error:", err);
       res.status(500).json({ message: err.message });
